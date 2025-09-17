@@ -1,0 +1,388 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns:db="http://www.mulesoft.org/schema/mule/db" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd">
+    <http:listener-config name="customer-address-api-httpListenerConfig">
+        <http:listener-connection host="0.0.0.0" port="8081" />
+    </http:listener-config>
+    <apikit:config name="customer-address-api-config" api="resource::1829b4e9-3111-4191-8a84-a279a3dccad4:customer-address-api:1.0.0:oas:zip:customer-address-api.yaml" outboundHeadersMapName="outboundHeaders" httpStatusVarName="httpStatus" />
+    
+    <!-- Oracle Database Configuration -->
+    <db:config name="Oracle_Database_Config" doc:name="Database Config">
+        <db:oracle-connection host="${oracle.host}" port="${oracle.port}" serviceName="${oracle.database}" user="${oracle.username}" password="${oracle.password}" />
+    </db:config>
+    <flow name="customer-address-api-main">
+        <http:listener config-ref="customer-address-api-httpListenerConfig" path="/api/*">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body>#[payload]</http:body>
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:error-response>
+        </http:listener>
+        <apikit:router config-ref="customer-address-api-config" />
+        <error-handler>
+            <on-error-propagate type="APIKIT:BAD_REQUEST">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Bad request"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">400</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_FOUND">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Resource not found"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">404</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:METHOD_NOT_ALLOWED">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Method not allowed"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">405</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_ACCEPTABLE">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Not acceptable"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">406</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:UNSUPPORTED_MEDIA_TYPE">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Unsupported media type"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">415</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_IMPLEMENTED">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Not Implemented"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">501</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+        </error-handler>
+    </flow>
+    <flow name="customer-address-api-console">
+        <http:listener config-ref="customer-address-api-httpListenerConfig" path="/console/*">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body>#[payload]</http:body>
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:error-response>
+        </http:listener>
+        <apikit:console config-ref="customer-address-api-config" />
+        <error-handler>
+            <on-error-propagate type="APIKIT:NOT_FOUND">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Resource not found"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">404</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+        </error-handler>
+    </flow>
+    <flow name="put:\customers\(customerId)\addresses\(addressId):application\json:customer-address-api-config">
+        <ee:transform doc:name="Transform Message">
+            <ee:variables>
+                <ee:set-variable variableName="customerId">attributes.uriParams.'customerId'</ee:set-variable>
+                <ee:set-variable variableName="addressId">attributes.uriParams.'addressId'</ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <ee:transform doc:name="Transform Message">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  id: "addr_001",
+  "type": "home",
+  street: "123 Updated Main St",
+  city: "Anytown",
+  state: "CA",
+  zipCode: "12345",
+  country: "US",
+  isDefault: true,
+  createdAt: "2023-01-15T10:30:00Z",
+  updatedAt: "2023-03-01T11:45:00Z"
+} as Object {encoding: "UTF-8", mediaType: "application/json"}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+    <flow name="delete:\customers\(customerId)\addresses\(addressId):customer-address-api-config">
+        <ee:transform doc:name="Transform Message">
+            <ee:variables>
+                <ee:set-variable variableName="customerId">attributes.uriParams.'customerId'</ee:set-variable>
+                <ee:set-variable variableName="addressId">attributes.uriParams.'addressId'</ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <ee:transform doc:name="Transform Message">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  error: "CONFLICT",
+  message: "Cannot delete the default address. Please set another address as default first.",
+  code: 409
+} as Object {encoding: "UTF-8", mediaType: "application/json"}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+    <flow name="patch:\customers\(customerId)\addresses\(addressId):application\json:customer-address-api-config">
+        <ee:transform doc:name="Transform Message">
+            <ee:variables>
+                <ee:set-variable variableName="customerId">attributes.uriParams.'customerId'</ee:set-variable>
+                <ee:set-variable variableName="addressId">attributes.uriParams.'addressId'</ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <ee:transform doc:name="Transform Message">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  id: "addr_003",
+  "type": "shipping",
+  street: "789 New Address Ln",
+  city: "New City",
+  state: "TX",
+  zipCode: "54321",
+  country: "US",
+  isDefault: false,
+  createdAt: "2023-03-01T09:15:00Z",
+  updatedAt: "2023-03-01T09:15:00Z"
+} as Object {encoding: "UTF-8", mediaType: "application/json"}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+    <flow name="get:\customers\(customerId)\addresses:customer-address-api-config">
+        <ee:transform doc:name="Transform Message">
+            <ee:variables>
+                <ee:set-variable variableName="customerId">attributes.uriParams.'customerId'</ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <ee:transform doc:name="Transform Message">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  addresses: [
+    {
+      id: "addr_001",
+      "type": "home",
+      street: "123 Main St",
+      city: "Anytown",
+      state: "CA",
+      zipCode: "12345",
+      country: "US",
+      isDefault: true,
+      createdAt: "2023-01-15T10:30:00Z",
+      updatedAt: "2023-01-15T10:30:00Z"
+    }, 
+    {
+      id: "addr_002",
+      "type": "work",
+      street: "456 Business Ave",
+      city: "Corporate City",
+      state: "NY",
+      zipCode: "67890",
+      country: "US",
+      isDefault: false,
+      createdAt: "2023-02-01T14:20:00Z",
+      updatedAt: "2023-02-01T14:20:00Z"
+    }
+  ],
+  total: 2
+} as Object {encoding: "UTF-8", mediaType: "application/json"}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+    <flow name="get:\customers\(customerId)\addresses\(addressId):customer-address-api-config">
+        <ee:transform doc:name="Transform Message">
+            <ee:variables>
+                <ee:set-variable variableName="customerId">attributes.uriParams.'customerId'</ee:set-variable>
+                <ee:set-variable variableName="addressId">attributes.uriParams.'addressId'</ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <ee:transform doc:name="Transform Message">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  id: "addr_001",
+  "type": "home",
+  street: "123 Main St",
+  city: "Anytown",
+  state: "CA",
+  zipCode: "12345",
+  country: "US",
+  isDefault: true,
+  createdAt: "2023-01-15T10:30:00Z",
+  updatedAt: "2023-01-15T10:30:00Z"
+} as Object {encoding: "UTF-8", mediaType: "application/json"}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+    <flow name="post:\customers\(customerId)\addresses:application\json:customer-address-api-config">
+        <ee:transform doc:name="Extract Customer ID and Generate Address ID">
+            <ee:variables>
+                <ee:set-variable variableName="customerId">attributes.uriParams.'customerId'</ee:set-variable>
+                <ee:set-variable variableName="addressId">uuid()</ee:set-variable>
+                <ee:set-variable variableName="currentTimestamp">now()</ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        
+        <!-- Insert address record into Oracle database -->
+        <db:insert config-ref="Oracle_Database_Config" doc:name="Insert Customer Address">
+            <db:sql><![CDATA[INSERT INTO customer_addresses (
+                id, 
+                customer_id, 
+                address_type, 
+                street, 
+                city, 
+                state, 
+                zip_code, 
+                country, 
+                is_default, 
+                created_at, 
+                updated_at
+            ) VALUES (
+                :addressId,
+                :customerId,
+                :addressType,
+                :street,
+                :city,
+                :state,
+                :zipCode,
+                :country,
+                :isDefault,
+                :createdAt,
+                :updatedAt
+            )]]></db:sql>
+            <db:input-parameters><![CDATA[#[{
+                addressId: vars.addressId,
+                customerId: vars.customerId,
+                addressType: payload.type,
+                street: payload.street,
+                city: payload.city,
+                state: payload.state,
+                zipCode: payload.zipCode,
+                country: payload.country,
+                isDefault: payload.isDefault default false,
+                createdAt: vars.currentTimestamp,
+                updatedAt: vars.currentTimestamp
+            }]]]></db:input-parameters>
+        </db:insert>
+        
+        <!-- Transform response with inserted data -->
+        <ee:transform doc:name="Transform Response">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  id: vars.addressId,
+  "type": payload.type,
+  street: payload.street,
+  city: payload.city,
+  state: payload.state,
+  zipCode: payload.zipCode,
+  country: payload.country,
+  isDefault: payload.isDefault default false,
+  createdAt: vars.currentTimestamp as String {format: "yyyy-MM-dd'T'HH:mm:ss'Z'"},
+  updatedAt: vars.currentTimestamp as String {format: "yyyy-MM-dd'T'HH:mm:ss'Z'"}
+} as Object {encoding: "UTF-8", mediaType: "application/json"}]]></ee:set-payload>
+            </ee:message>
+            <ee:variables>
+                <ee:set-variable variableName="httpStatus">201</ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        
+        <!-- Error handling for database operations -->
+        <error-handler>
+            <on-error-propagate type="DB:CONNECTIVITY" doc:name="Database Connectivity Error">
+                <ee:transform doc:name="Database Connection Error Response">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  error: "DATABASE_CONNECTION_ERROR",
+  message: "Unable to connect to the database. Please try again later.",
+  code: 503
+}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">503</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="DB:QUERY_EXECUTION" doc:name="Database Query Error">
+                <ee:transform doc:name="Database Query Error Response">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  error: "DATABASE_QUERY_ERROR",
+  message: "Failed to insert address record. Please check the data and try again.",
+  code: 400
+}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">400</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+        </error-handler>
+    </flow>
+</mule>

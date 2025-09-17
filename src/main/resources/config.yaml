@@ -1,0 +1,11 @@
+sfdc:
+  username: "demos+mythical_lab@mulesoft.com"
+  password: "Elum1379"
+  securityToken: "7ZDtkYMazEtbvgdaaPrtMGit"
+
+oracle:
+  host: "localhost"
+  port: 1521
+  database: "XE"
+  username: "customer_db"
+  password: "customer_password"
